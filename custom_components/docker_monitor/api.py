@@ -116,15 +116,16 @@ class DockerMonitorApiClient:
         and memory as ``None`` in exchange for an almost instant answer.
         """
         try:
-            container = await self._client.containers.get(name)
-            if include_stats:
-                stats_list, inspect = await asyncio.gather(
-                    container.stats(stream=False),
-                    container.show(),
+            # get() already performs an inspect and retains its response.
+            # Bound the entire operation: aiodocker treats stats as a
+            # long-running request even when stream=False.
+            async with asyncio.timeout(REQUEST_TIMEOUT.total_seconds()):
+                container = await self._client.containers.get(name)
+                inspect = {key: container[key] for key in ("Id", "Config", "State")}
+                stats_list = (
+                    await container.stats(stream=False) if include_stats else []
                 )
-            else:
-                stats_list, inspect = [], await container.show()
-        except (aiodocker.DockerError, OSError) as exception:
+        except (aiodocker.DockerError, OSError, KeyError) as exception:
             msg = f"Failed to get data for container {name}: {exception}"
             raise DockerMonitorApiClientCommunicationError(msg) from exception
 
