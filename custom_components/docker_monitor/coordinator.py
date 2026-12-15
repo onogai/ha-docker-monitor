@@ -94,7 +94,7 @@ class DockerMonitorDataUpdateCoordinator(
             for outcome in outcomes
             if not isinstance(outcome, DockerMonitorApiClientError)
         }
-        return {"containers": containers}
+        return {"containers": containers, "container_states": container_states}
 
     async def _async_fetch_container(
         self,

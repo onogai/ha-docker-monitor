@@ -85,6 +85,7 @@ async def test_update_data_only_fetches_running_containers(hass, setup_integrati
     payload = await coordinator._async_update_data()
 
     assert list(payload["containers"]) == ["prometheus"]
+    assert payload["container_states"] == {"prometheus": "running", "nginx": "exited"}
 
 
 async def test_first_refresh_skips_stats_and_later_refreshes_include_them(hass):
@@ -165,7 +166,7 @@ async def test_no_running_container_is_not_a_failure(hass):
 
     payload = await coordinator._async_update_data()
 
-    assert payload == {"containers": {}}
+    assert payload == {"containers": {}, "container_states": {"nginx": "exited"}}
 
 
 async def test_container_availability_is_logged_once_per_change(hass, caplog):

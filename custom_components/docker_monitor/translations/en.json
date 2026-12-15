@@ -56,6 +56,9 @@
             },
             "image_tag": {
                 "name": "Image tag"
+            },
+            "state": {
+                "name": "State"
             }
         },
         "binary_sensor": {
