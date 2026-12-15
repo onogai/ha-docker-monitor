@@ -294,3 +294,24 @@ async def test_get_container_data_times_out_when_stats_stall(client, mock_docker
     ):
         await asyncio.wait_for(client.async_get_container_data("test"), timeout=1)
     assert isinstance(exc.value.__cause__, TimeoutError)
+
+
+def test_cpu_sampling_uses_poll_window_and_resets_on_restart(client):
+    def stats(total, system):
+        return {
+            "cpu_stats": {
+                "cpu_usage": {"total_usage": total},
+                "system_cpu_usage": system,
+                "online_cpus": 4,
+            },
+            "precpu_stats": {
+                "cpu_usage": {"total_usage": total - 10},
+                "system_cpu_usage": system - 100,
+            },
+        }
+
+    assert client._sample_cpu("app", "id1", None, stats(100, 1000)) == 40
+    assert client._sample_cpu("app", "id1", None, stats(120, 2000)) == 8
+    assert client._sample_cpu("app", "id2", None, stats(50, 3000)) == 40
+    restarted = datetime(2026, 12, 15, tzinfo=UTC)
+    assert client._sample_cpu("app", "id2", restarted, stats(60, 4000)) == 40

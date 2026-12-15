@@ -43,6 +43,7 @@ class DockerMonitorApiClient:
         """Initialize."""
         self._docker_host_url = docker_host_url
         self._docker: aiodocker.Docker | None = None
+        self._cpu_samples: dict[str, tuple[str, datetime | None, JsonObject]] = {}
 
     async def async_connect(self) -> None:
         """
@@ -74,6 +75,7 @@ class DockerMonitorApiClient:
 
     async def async_close(self) -> None:
         """Close the connection."""
+        self._cpu_samples.clear()
         if self._docker is not None:
             await self._docker.close()
             self._docker = None
@@ -88,6 +90,7 @@ class DockerMonitorApiClient:
         try:
             containers = await self._client.containers.list(all=True)
         except (aiodocker.DockerError, OSError) as exception:
+            self._cpu_samples.clear()
             msg = f"Failed to list containers: {exception}"
             raise DockerMonitorApiClientCommunicationError(msg) from exception
 
@@ -100,6 +103,11 @@ class DockerMonitorApiClient:
                 states[name] = container["State"]
             except KeyError:
                 states[name] = ""
+        self._cpu_samples = {
+            name: sample
+            for name, sample in self._cpu_samples.items()
+            if states.get(name) == RUNNING_STATE
+        }
         return states
 
     async def async_get_container_data(
@@ -126,12 +134,12 @@ class DockerMonitorApiClient:
                     await container.stats(stream=False) if include_stats else []
                 )
         except (aiodocker.DockerError, OSError, KeyError) as exception:
+            self._cpu_samples.pop(name, None)
             msg = f"Failed to get data for container {name}: {exception}"
             raise DockerMonitorApiClientCommunicationError(msg) from exception
 
         stats = stats_list[0] if stats_list else {}
 
-        cpu_percent = _calculate_cpu_percent(stats)
         online_cpus = _read_online_cpus(stats)
         memory_usage_mb, memory_limit_mb = _calculate_memory(stats)
 
@@ -142,8 +150,10 @@ class DockerMonitorApiClient:
 
         image: str = inspect.get("Config", {}).get("Image", "")
         status: str = inspect.get("State", {}).get("Status", "unknown")
-        container_id: str = inspect.get("Id", "")[:12]
+        full_id: str = inspect.get("Id", "")
+        container_id = full_id[:12]
         started_at = _parse_started_at(inspect.get("State", {}).get("StartedAt"))
+        cpu_percent = self._sample_cpu(name, full_id, started_at, stats)
 
         return {
             "name": name,
@@ -157,6 +167,27 @@ class DockerMonitorApiClient:
             "health_status": health_status,
             "started_at": started_at,
         }
+
+    def _sample_cpu(
+        self,
+        name: str,
+        container_id: str,
+        started_at: datetime | None,
+        stats: JsonObject,
+    ) -> float | None:
+        """Average CPU over successive polls of the same container generation."""
+        previous = self._cpu_samples.pop(name, None)
+        current = stats.get("cpu_stats")
+        if not isinstance(current, dict) or not container_id:
+            return None
+
+        self._cpu_samples[name] = (container_id, started_at, current)
+        if previous is not None and previous[:2] == (container_id, started_at):
+            result = _calculate_cpu_percent(stats, previous[2])
+            if result is not None:
+                return result
+        # First sample, restart, or counter reset: use Docker's short window.
+        return _calculate_cpu_percent(stats)
 
     @property
     def _client(self) -> aiodocker.Docker:
@@ -216,10 +247,13 @@ def _parse_started_at(value: str | None) -> datetime | None:
     return started_at
 
 
-def _calculate_cpu_percent(stats: JsonObject) -> float | None:
-    """Calculate CPU usage percentage from Docker stats."""
+def _calculate_cpu_percent(
+    stats: JsonObject,
+    previous: JsonObject | None = None,
+) -> float | None:
+    """Calculate CPU usage percentage over the supplied sampling window."""
     cpu_stats = stats.get("cpu_stats")
-    precpu_stats = stats.get("precpu_stats")
+    precpu_stats = previous if previous is not None else stats.get("precpu_stats")
     if not isinstance(cpu_stats, dict) or not isinstance(precpu_stats, dict):
         return None
 
@@ -246,7 +280,7 @@ def _calculate_cpu_percent(stats: JsonObject) -> float | None:
     cpu_delta = float(cpu_total) - float(precpu_total)
     sys_delta = float(sys_usage) - float(presys_usage)
 
-    if sys_delta <= 0 or float(online_cpus) <= 0:
+    if cpu_delta < 0 or sys_delta <= 0 or float(online_cpus) <= 0:
         return None
 
     # Official `docker stats` formula: the container's share of total CPU

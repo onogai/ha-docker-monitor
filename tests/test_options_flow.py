@@ -60,7 +60,8 @@ async def test_options_flow_suffix_names_devices_and_entities(
     await hass.async_block_till_done(wait_background_tasks=True)
 
     device = dr.async_get(hass).async_get_device_by_identifier(
-        (DOMAIN, "prometheus"), setup_integration.entry_id
+        (DOMAIN, f"{setup_integration.entry_id}:prometheus"),
+        setup_integration.entry_id,
     )
     assert device is not None
     assert device.name == "prometheus @ NAS"
@@ -101,7 +102,8 @@ async def test_options_flow_clearing_suffix_restores_names(
     await hass.async_block_till_done(wait_background_tasks=True)
 
     device = dr.async_get(hass).async_get_device_by_identifier(
-        (DOMAIN, "prometheus"), setup_integration.entry_id
+        (DOMAIN, f"{setup_integration.entry_id}:prometheus"),
+        setup_integration.entry_id,
     )
     assert device is not None
     assert device.name == "prometheus"

@@ -46,8 +46,9 @@ async def async_setup_entry(
             entities.append(DockerMonitorImageSensor(coordinator, name))
             entities.append(DockerMonitorImageTagSensor(coordinator, name))
 
-        for name in sorted(new_states):
-            entities.append(DockerMonitorStateSensor(coordinator, name))
+        entities.extend(
+            DockerMonitorStateSensor(coordinator, name) for name in sorted(new_states)
+        )
 
         known_containers.update(new_names)
         known_states.update(new_states)

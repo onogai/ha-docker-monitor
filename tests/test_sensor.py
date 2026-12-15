@@ -166,7 +166,9 @@ def test_state_sensor_distinguishes_stopped_from_unavailable():
 
 
 async def test_stopped_container_keeps_state_sensor(
-    hass, setup_integration, mock_api_client,
+    hass,
+    setup_integration,
+    mock_api_client,
 ):
     coord = setup_integration.runtime_data.coordinator
     mock_api_client.async_list_container_states.return_value = {

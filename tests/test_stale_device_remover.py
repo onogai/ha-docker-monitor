@@ -143,7 +143,10 @@ async def test_ignores_device_without_container_identifier(
 
 
 async def test_removed_device_is_rediscovered(
-    hass, setup_integration, mock_api_client, freezer,
+    hass,
+    setup_integration,
+    mock_api_client,
+    freezer,
 ):
     coord = setup_integration.runtime_data.coordinator
     registry = dr.async_get(hass)
