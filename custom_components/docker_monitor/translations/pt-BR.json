@@ -5,21 +5,30 @@
                 "title": "Configurar Docker Monitor",
                 "description": "Informe o caminho do socket Docker ou a URL de um Docker Engine remoto, por exemplo `/var/run/docker.sock` ou `tcp://192.168.1.10:2375`.",
                 "data": {
-                    "docker_host": "Host Docker"
+                    "docker_host": "Host Docker",
+                    "tls_ca": "Certificado CA TLS (PEM)"
+                },
+                "data_description": {
+                    "tls_ca": "Certificado público da CA local para HTTPS. Não cole uma chave privada. Vazio usa a confiança do sistema."
                 }
             },
             "reconfigure": {
                 "title": "Reconfigurar Docker Monitor",
                 "description": "Atualize o caminho do socket Docker ou a URL do Docker Engine remoto.",
                 "data": {
-                    "docker_host": "Host Docker"
+                    "docker_host": "Host Docker",
+                    "tls_ca": "Certificado CA TLS (PEM)"
+                },
+                "data_description": {
+                    "tls_ca": "Certificado público da CA local para HTTPS. Não cole uma chave privada. Vazio usa a confiança do sistema."
                 }
             }
         },
         "error": {
             "connection": "Não foi possível conectar ao Docker. Verifique o caminho do socket ou a URL.",
             "invalid_host": "Informe um caminho de socket ou uma URL `unix://`, `tcp://`, `http://` ou `https://`.",
-            "unknown": "Erro inesperado."
+            "unknown": "Erro inesperado.",
+            "ca_requires_https": "Uma CA personalizada exige uma URL HTTPS."
         },
         "abort": {
             "already_configured": "Este host Docker já está configurado.",

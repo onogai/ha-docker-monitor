@@ -315,3 +315,17 @@ def test_cpu_sampling_uses_poll_window_and_resets_on_restart(client):
     assert client._sample_cpu("app", "id2", None, stats(50, 3000)) == 40
     restarted = datetime(2026, 12, 15, tzinfo=UTC)
     assert client._sample_cpu("app", "id2", restarted, stats(60, 4000)) == 40
+
+
+async def test_custom_ca_invalid_pem(mock_docker):
+    client = DockerMonitorApiClient("https://docker.local:2376", tls_ca="invalid")
+    with pytest.raises(DockerMonitorApiClientCommunicationError):
+        await client.async_connect()
+    assert client._docker is None
+
+
+async def test_custom_ca_rejects_plain_http(mock_docker):
+    client = DockerMonitorApiClient("http://docker.local:2376", tls_ca="cert")
+    with pytest.raises(DockerMonitorApiClientCommunicationError):
+        await client.async_connect()
+    assert client._docker is None

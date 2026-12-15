@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import ssl
 from typing import TYPE_CHECKING
 
 import aiodocker
@@ -39,9 +40,10 @@ _GENERATED_BUILDX_NODE_NAME = re.compile(
 class DockerMonitorApiClient:
     """Async client that talks to the Docker Engine over a socket or TCP."""
 
-    def __init__(self, docker_host_url: str) -> None:
+    def __init__(self, docker_host_url: str, tls_ca: str = "") -> None:
         """Initialize."""
         self._docker_host_url = docker_host_url
+        self._tls_ca = tls_ca.strip()
         self._docker: aiodocker.Docker | None = None
         self._cpu_samples: dict[str, tuple[str, datetime | None, JsonObject]] = {}
 
@@ -55,14 +57,24 @@ class DockerMonitorApiClient:
         fails fast at connect time (which is what the config flow relies on
         to validate the address).
         """
+        if self._tls_ca and not self._docker_host_url.startswith("https://"):
+            msg = "A custom CA requires an HTTPS Docker host"
+            raise DockerMonitorApiClientCommunicationError(msg)
         try:
+            context = None
+            if self._tls_ca:
+                context = await asyncio.to_thread(
+                    ssl.create_default_context,
+                    cadata=self._tls_ca,
+                )
             docker = aiodocker.Docker(
                 url=self._docker_host_url,
+                ssl_context=context,
                 timeout=aiohttp.ClientTimeout(
                     total=REQUEST_TIMEOUT.total_seconds(),
                 ),
             )
-        except ValueError as exception:
+        except (ValueError, ssl.SSLError) as exception:
             msg = f"Failed to connect to Docker at {self._docker_host_url}: {exception}"
             raise DockerMonitorApiClientCommunicationError(msg) from exception
         try:

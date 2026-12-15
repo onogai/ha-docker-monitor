@@ -177,7 +177,10 @@ async def test_step_user_remote_host_success(
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert result["title"] == "tcp://192.168.1.10:2375"
     assert result["data"] == {"docker_host": "tcp://192.168.1.10:2375"}
-    mock.assert_called_once_with(docker_host_url="tcp://192.168.1.10:2375")
+    mock.assert_called_once_with(
+        docker_host_url="tcp://192.168.1.10:2375",
+        tls_ca="",
+    )
 
 
 async def test_step_user_invalid_host(hass, enable_custom_integrations):
@@ -202,3 +205,34 @@ async def test_reconfigure_invalid_host(hass, enable_custom_integrations):
     assert result["type"] == FlowResultType.FORM
     assert result["errors"]["base"] == "invalid_host"
     assert entry.data["docker_host"] == "unix:///var/run/docker.sock"
+
+
+async def test_custom_ca_requires_https(hass, enable_custom_integrations):
+    flow = await _start_user_flow(hass)
+    with _patch_client() as mock:
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"],
+            user_input={"docker_host": "http://docker.local:2376", "tls_ca": "cert"},
+        )
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"]["base"] == "ca_requires_https"
+    mock.assert_not_called()
+
+
+async def test_custom_ca_persisted(hass, mock_api_client, enable_custom_integrations):
+    with _patch_client() as mock:
+        instance = mock.return_value
+        instance.async_connect = AsyncMock()
+        instance.async_close = AsyncMock()
+        instance.async_list_container_names = AsyncMock(return_value=["test"])
+        flow = await _start_user_flow(hass)
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"],
+            user_input={"docker_host": "https://docker.local:2376", "tls_ca": "cert"},
+        )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert result["data"]["tls_ca"] == "cert"
+    mock.assert_called_once_with(
+        docker_host_url="https://docker.local:2376",
+        tls_ca="cert",
+    )

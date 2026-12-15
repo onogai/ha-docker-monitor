@@ -44,7 +44,10 @@ async def async_setup_entry(
         entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_SECONDS),
     )
 
-    client = DockerMonitorApiClient(docker_host_url=config["docker_host"])
+    client = DockerMonitorApiClient(
+        docker_host_url=config["docker_host"],
+        tls_ca=config.get("tls_ca", ""),
+    )
     try:
         await client.async_connect()
     except DockerMonitorApiClientError as exception:
