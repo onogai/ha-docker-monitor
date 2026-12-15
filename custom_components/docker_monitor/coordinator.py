@@ -7,7 +7,14 @@ from typing import TYPE_CHECKING
 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, LOGGER, RUNNING_STATE
+from .const import (
+    CONF_EXCLUDE_CONTAINERS,
+    CONF_INCLUDE_CONTAINERS,
+    DOMAIN,
+    LOGGER,
+    RUNNING_STATE,
+)
+from .container_filter import matches_container
 from .exceptions import DockerMonitorApiClientError
 from .stale_device_remover import DockerMonitorStaleDeviceRemover
 
@@ -69,8 +76,16 @@ class DockerMonitorDataUpdateCoordinator(
         except DockerMonitorApiClientError as exception:
             raise UpdateFailed(exception) from exception
 
+        options = self.config_entry.options
+        include = str(options.get(CONF_INCLUDE_CONTAINERS, ""))
+        exclude = str(options.get(CONF_EXCLUDE_CONTAINERS, ""))
+        selected_states = {
+            name: state
+            for name, state in container_states.items()
+            if matches_container(name, include, exclude)
+        }
         names = [
-            name for name, state in container_states.items() if state == RUNNING_STATE
+            name for name, state in selected_states.items() if state == RUNNING_STATE
         ]
         outcomes = await asyncio.gather(
             *(
@@ -94,7 +109,7 @@ class DockerMonitorDataUpdateCoordinator(
             for outcome in outcomes
             if not isinstance(outcome, DockerMonitorApiClientError)
         }
-        return {"containers": containers}
+        return {"containers": containers, "container_states": selected_states}
 
     async def _async_fetch_container(
         self,

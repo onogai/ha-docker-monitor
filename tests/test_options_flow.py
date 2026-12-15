@@ -60,7 +60,8 @@ async def test_options_flow_suffix_names_devices_and_entities(
     await hass.async_block_till_done(wait_background_tasks=True)
 
     device = dr.async_get(hass).async_get_device_by_identifier(
-        (DOMAIN, "prometheus"), setup_integration.entry_id
+        (DOMAIN, f"{setup_integration.entry_id}:prometheus"),
+        setup_integration.entry_id,
     )
     assert device is not None
     assert device.name == "prometheus @ NAS"
@@ -101,8 +102,25 @@ async def test_options_flow_clearing_suffix_restores_names(
     await hass.async_block_till_done(wait_background_tasks=True)
 
     device = dr.async_get(hass).async_get_device_by_identifier(
-        (DOMAIN, "prometheus"), setup_integration.entry_id
+        (DOMAIN, f"{setup_integration.entry_id}:prometheus"),
+        setup_integration.entry_id,
     )
     assert device is not None
     assert device.name == "prometheus"
     assert "device_name_suffix" not in setup_integration.options
+
+
+async def test_options_flow_persists_container_filters(hass, setup_integration):
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_SCAN_INTERVAL: 60,
+            "include_containers": "prom*",
+            "exclude_containers": "*-worker",
+        },
+    )
+    await hass.async_block_till_done()
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert setup_integration.options["include_containers"] == "prom*"
+    assert setup_integration.options["exclude_containers"] == "*-worker"

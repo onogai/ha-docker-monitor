@@ -8,6 +8,7 @@ from .container_data import DockerMonitorContainerData
 
 
 class DockerMonitorPayload(TypedDict):
-    """Coordinator payload — all running named containers."""
+    """Coordinator payload — listed states and successful running samples."""
 
     containers: dict[str, DockerMonitorContainerData]
+    container_states: dict[str, str]

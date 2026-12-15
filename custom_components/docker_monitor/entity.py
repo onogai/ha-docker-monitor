@@ -7,8 +7,9 @@ from typing import TYPE_CHECKING
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ATTRIBUTION, CONF_DEVICE_NAME_SUFFIX, DOMAIN
+from .const import ATTRIBUTION, CONF_DEVICE_NAME_SUFFIX
 from .coordinator import DockerMonitorDataUpdateCoordinator
+from .device_identity import device_identifier
 from .image_reference import DockerImageReference
 
 if TYPE_CHECKING:
@@ -39,7 +40,12 @@ class DockerMonitorEntity(
         image = container["image"] if container else ""
         image_name = DockerImageReference.parse(image).repository if image else ""
         return DeviceInfo(
-            identifiers={(DOMAIN, self._container_name)},
+            identifiers={
+                device_identifier(
+                    self.coordinator.config_entry.entry_id,
+                    self._container_name,
+                ),
+            },
             name=self._device_name,
             manufacturer=image_name,
             sw_version=image,

@@ -41,12 +41,12 @@ def test_device_info_name_ignores_blank_suffix():
 
 def test_device_info_identifiers_ignore_suffix():
     entity = _make_entity(options={"device_name_suffix": "NAS"})
-    assert entity.device_info["identifiers"] == {(DOMAIN, "prometheus")}
+    assert entity.device_info["identifiers"] == {(DOMAIN, "eid:prometheus")}
 
 
 def test_device_info_identifiers_contain_name():
     identifiers = _make_entity().device_info["identifiers"]
-    assert (DOMAIN, "prometheus") in identifiers
+    assert (DOMAIN, "eid:prometheus") in identifiers
 
 
 def test_device_info_manufacturer_is_image_name():
@@ -81,3 +81,12 @@ def test_container_returns_data():
 def test_container_returns_none_when_missing():
     entity = _make_entity("nonexistent")
     assert entity._container is None
+
+
+def test_device_identifiers_are_scoped_to_host():
+    first = _make_entity()
+    second = _make_entity()
+    second.coordinator.config_entry.entry_id = "other"
+    assert first.device_info["identifiers"].isdisjoint(
+        second.device_info["identifiers"],
+    )

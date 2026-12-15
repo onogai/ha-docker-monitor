@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import asyncio
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -142,20 +143,22 @@ async def test_get_container_data_returns_data(client, mock_docker):
             }
         ],
     )
-    container.show = AsyncMock(
-        return_value={
-            "Id": "346ee219ec9fabcdef123456",
-            "Config": {"Image": "prom/prometheus:v2.53.0"},
-            "State": {
-                "Status": "running",
-                "Health": {"Status": "healthy"},
-                "StartedAt": "2026-11-10T17:30:18.347365324Z",
-            },
+    inspect = {
+        "Id": "346ee219ec9fabcdef123456",
+        "Config": {"Image": "prom/prometheus:v2.53.0"},
+        "State": {
+            "Status": "running",
+            "Health": {"Status": "healthy"},
+            "StartedAt": "2026-11-10T17:30:18.347365324Z",
         },
-    )
+    }
+    container.__getitem__.side_effect = inspect.__getitem__
     mock_docker.containers.get = AsyncMock(return_value=container)
 
     data = await client.async_get_container_data("prometheus")
+    mock_docker.containers.get.assert_awaited_once_with("prometheus")
+    container.show.assert_not_called()
+    container.stats.assert_awaited_once_with(stream=False)
     assert data["name"] == "prometheus"
     assert data["cpu_percent"] == 40.0
     assert data["online_cpus"] == 4
@@ -168,13 +171,12 @@ async def test_get_container_data_returns_data(client, mock_docker):
 async def test_get_container_data_no_health(client, mock_docker):
     container = MagicMock()
     container.stats = AsyncMock(return_value=[{}])
-    container.show = AsyncMock(
-        return_value={
-            "Id": "bed43db69acb",
-            "Config": {"Image": "test:latest"},
-            "State": {"Status": "running"},
-        },
-    )
+    inspect = {
+        "Id": "bed43db69acb",
+        "Config": {"Image": "test:latest"},
+        "State": {"Status": "running"},
+    }
+    container.__getitem__.side_effect = inspect.__getitem__
     mock_docker.containers.get = AsyncMock(return_value=container)
 
     data = await client.async_get_container_data("test")
@@ -186,13 +188,12 @@ async def test_get_container_data_no_health(client, mock_docker):
 async def test_get_container_data_unset_start_is_none(client, mock_docker, started_at):
     container = MagicMock()
     container.stats = AsyncMock(return_value=[{}])
-    container.show = AsyncMock(
-        return_value={
-            "Id": "bed43db69acb",
-            "Config": {"Image": "test:latest"},
-            "State": {"Status": "created", "StartedAt": started_at},
-        },
-    )
+    inspect = {
+        "Id": "bed43db69acb",
+        "Config": {"Image": "test:latest"},
+        "State": {"Status": "created", "StartedAt": started_at},
+    }
+    container.__getitem__.side_effect = inspect.__getitem__
     mock_docker.containers.get = AsyncMock(return_value=container)
 
     data = await client.async_get_container_data("test")
@@ -204,18 +205,18 @@ async def test_get_container_data_without_stats_skips_the_stats_request(
 ):
     container = MagicMock()
     container.stats = AsyncMock()
-    container.show = AsyncMock(
-        return_value={
-            "Id": "346ee219ec9fabcdef123456",
-            "Config": {"Image": "prom/prometheus:v2.53.0"},
-            "State": {"Status": "running", "Health": {"Status": "healthy"}},
-        },
-    )
+    inspect = {
+        "Id": "346ee219ec9fabcdef123456",
+        "Config": {"Image": "prom/prometheus:v2.53.0"},
+        "State": {"Status": "running", "Health": {"Status": "healthy"}},
+    }
+    container.__getitem__.side_effect = inspect.__getitem__
     mock_docker.containers.get = AsyncMock(return_value=container)
 
     data = await client.async_get_container_data("prometheus", include_stats=False)
 
     container.stats.assert_not_called()
+    container.show.assert_not_called()
     assert data["cpu_percent"] is None
     assert data["online_cpus"] is None
     assert data["memory_usage_mb"] is None
@@ -270,3 +271,47 @@ async def test_connect_rejected_url_raises():
         client = DockerMonitorApiClient("docker.local")
         with pytest.raises(DockerMonitorApiClientCommunicationError):
             await client.async_connect()
+
+
+async def test_get_container_data_times_out_when_stats_stall(client, mock_docker):
+    container = _fake_container(
+        {"Id": "bed43db69acb", "Config": {}, "State": {"Status": "running"}},
+    )
+    never = asyncio.Event()
+
+    async def stalled_stats(**kwargs):
+        await never.wait()
+
+    container.stats = AsyncMock(side_effect=stalled_stats)
+    mock_docker.containers.get = AsyncMock(return_value=container)
+
+    with (
+        patch(
+            "custom_components.docker_monitor.api.REQUEST_TIMEOUT",
+            timedelta(milliseconds=10),
+        ),
+        pytest.raises(DockerMonitorApiClientCommunicationError) as exc,
+    ):
+        await asyncio.wait_for(client.async_get_container_data("test"), timeout=1)
+    assert isinstance(exc.value.__cause__, TimeoutError)
+
+
+def test_cpu_sampling_uses_poll_window_and_resets_on_restart(client):
+    def stats(total, system):
+        return {
+            "cpu_stats": {
+                "cpu_usage": {"total_usage": total},
+                "system_cpu_usage": system,
+                "online_cpus": 4,
+            },
+            "precpu_stats": {
+                "cpu_usage": {"total_usage": total - 10},
+                "system_cpu_usage": system - 100,
+            },
+        }
+
+    assert client._sample_cpu("app", "id1", None, stats(100, 1000)) == 40
+    assert client._sample_cpu("app", "id1", None, stats(120, 2000)) == 8
+    assert client._sample_cpu("app", "id2", None, stats(50, 3000)) == 40
+    restarted = datetime(2026, 12, 15, tzinfo=UTC)
+    assert client._sample_cpu("app", "id2", restarted, stats(60, 4000)) == 40

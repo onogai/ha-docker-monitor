@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ..discovery import track_removed_devices
 from .health_binary_sensor import DockerMonitorHealthBinarySensor
 
 if TYPE_CHECKING:
@@ -16,13 +17,14 @@ PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
-    hass: HomeAssistant,  # noqa: ARG001
+    hass: HomeAssistant,
     entry: DockerMonitorConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up binary sensor entities."""
     coordinator = entry.runtime_data.coordinator
     known_containers: set[str] = set()
+    track_removed_devices(hass, entry, known_containers)
 
     def _add_new_entities() -> None:
         containers = coordinator.data["containers"]

@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, LOGGER, STALE_DEVICE_GRACE_PERIOD
+from .const import LOGGER, STALE_DEVICE_GRACE_PERIOD
+from .device_identity import container_name_from_identifiers
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -44,7 +45,10 @@ class DockerMonitorStaleDeviceRemover:
             device_registry,
             self._entry.entry_id,
         ):
-            container_name = _container_name(device)
+            container_name = container_name_from_identifiers(
+                self._entry.entry_id,
+                device.identifiers,
+            )
             if container_name is None or container_name in existing_container_names:
                 continue
             tracked_device_ids.add(device.id)
@@ -60,11 +64,3 @@ class DockerMonitorStaleDeviceRemover:
             for device_id, missing_since in self._missing_since.items()
             if device_id in tracked_device_ids
         }
-
-
-def _container_name(device: dr.DeviceEntry) -> str | None:
-    """Return the container name a device is keyed by."""
-    for domain, identifier in device.identifiers:
-        if domain == DOMAIN:
-            return identifier
-    return None

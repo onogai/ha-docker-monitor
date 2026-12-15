@@ -85,6 +85,7 @@ async def test_update_data_only_fetches_running_containers(hass, setup_integrati
     payload = await coordinator._async_update_data()
 
     assert list(payload["containers"]) == ["prometheus"]
+    assert payload["container_states"] == {"prometheus": "running", "nginx": "exited"}
 
 
 async def test_first_refresh_skips_stats_and_later_refreshes_include_them(hass):
@@ -165,7 +166,7 @@ async def test_no_running_container_is_not_a_failure(hass):
 
     payload = await coordinator._async_update_data()
 
-    assert payload == {"containers": {}}
+    assert payload == {"containers": {}, "container_states": {"nginx": "exited"}}
 
 
 async def test_container_availability_is_logged_once_per_change(hass, caplog):
@@ -188,3 +189,23 @@ async def test_container_availability_is_logged_once_per_change(hass, caplog):
     ]
     assert len(unavailable) == 1
     assert messages.count("Container nginx is available again") == 1
+
+
+async def test_filter_limits_actual_stats_requests(hass):
+    client = _client_failing_for(
+        {"prometheus": "running", "nginx": "running"},
+        failing=set(),
+    )
+    coordinator = _coordinator_with_client(hass, client)
+    hass.config_entries.async_update_entry(
+        coordinator.config_entry,
+        options={"include_containers": "prom*"},
+    )
+
+    payload = await coordinator._async_update_data()
+
+    assert payload["container_states"] == {"prometheus": "running"}
+    client.async_get_container_data.assert_awaited_once_with(
+        "prometheus",
+        include_stats=False,
+    )

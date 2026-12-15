@@ -12,7 +12,7 @@ const DIRECTION_OPTIONS = ["asc", "desc"];
 const DIRECTION_ARROWS = { asc: "↑", desc: "↓" };
 const UNKNOWN_STATES = ["unavailable", "unknown"];
 
-const HEALTH_ORDER = { unhealthy: 0, stopped: 1, healthy: 2, none: 3 };
+const HEALTH_ORDER = { unhealthy: 0, unavailable: 1, stopped: 2, healthy: 3, none: 4 };
 
 function defaultDirection(sort) {
   return sort === "name" ? "asc" : "desc";
@@ -32,6 +32,7 @@ const TRANSLATIONS = {
     "card.health_unhealthy": "Unhealthy",
     "card.health_none": "No health check",
     "card.health_stopped": "Stopped",
+    "card.health_unavailable": "Unavailable",
     "card.empty_all_ok": "All containers OK",
     "card.empty_none": "No containers found",
     "editor.title": "Title",
@@ -65,6 +66,7 @@ const TRANSLATIONS = {
     "card.health_unhealthy": "Com problema",
     "card.health_none": "Sem health check",
     "card.health_stopped": "Parado",
+    "card.health_unavailable": "Indisponível",
     "card.empty_all_ok": "Todos os contêineres OK",
     "card.empty_none": "Nenhum contêiner encontrado",
     "editor.title": "Título",
@@ -138,8 +140,8 @@ function share(value, total) {
 
 function formatMemory(megabytes) {
   if (megabytes === null) return "—";
-  if (megabytes >= 1024) return `${(megabytes / 1024).toFixed(2)} GB`;
-  return `${megabytes >= 100 ? Math.round(megabytes) : megabytes.toFixed(1)} MB`;
+  if (megabytes >= 1024) return `${(megabytes / 1024).toFixed(2)} GiB`;
+  return `${megabytes >= 100 ? Math.round(megabytes) : megabytes.toFixed(1)} MiB`;
 }
 
 function formatPercent(percent) {
@@ -297,14 +299,17 @@ class DockerMonitorCard extends HTMLElement {
       for (const entry of list) {
         if (entry.translation_key) byKey[entry.translation_key] = entry.entity_id;
       }
-      if (!byKey.cpu) continue;
+      if (!byKey.cpu && !byKey.state) continue;
 
       const device = devices[deviceId] || {};
       const cpuState = hass.states[byKey.cpu];
+      const containerState = hass.states[byKey.state];
+      const knownState = Boolean(containerState) && !UNKNOWN_STATES.includes(containerState.state);
+      const stopped = knownState && containerState.state !== "running";
       const memoryState = byKey.memory ? hass.states[byKey.memory] : null;
       const healthState = byKey.health ? hass.states[byKey.health] : null;
 
-      const available = Boolean(cpuState) && cpuState.state !== "unavailable";
+      const available = !stopped && (!containerState || knownState) && Boolean(cpuState) && cpuState.state !== "unavailable";
       const cpu = parseNumber(cpuState);
       const onlineCpus = Number(cpuState?.attributes?.online_cpus);
       const cpuPercent = share(cpu, Number.isFinite(onlineCpus) && onlineCpus > 0 ? onlineCpus * 100 : 100);
@@ -313,7 +318,8 @@ class DockerMonitorCard extends HTMLElement {
       const memoryPercent = share(memory, memoryLimit);
 
       let health = "none";
-      if (!available) health = "stopped";
+      if (stopped) health = "stopped";
+      else if (!available) health = "unavailable";
       else if (healthState?.state === "on") health = "unhealthy";
       else if (healthState?.state === "off") health = "healthy";
 
@@ -322,7 +328,7 @@ class DockerMonitorCard extends HTMLElement {
 
       items.push({
         deviceId,
-        name: device.name_by_user || device.name || cpuState?.attributes?.friendly_name || byKey.cpu,
+        name: device.name_by_user || device.name || cpuState?.attributes?.friendly_name || byKey.cpu || byKey.state,
         image: device.sw_version || "",
         available,
         health,

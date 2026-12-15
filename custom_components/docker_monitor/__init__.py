@@ -14,6 +14,7 @@ from .card_registration import DockerMonitorCardRegistration
 from .const import CONFIG_ENTRY_VERSION, DEFAULT_SCAN_INTERVAL_SECONDS, DOMAIN
 from .coordinator import DockerMonitorDataUpdateCoordinator
 from .data import DockerMonitorData
+from .device_identity import container_name_from_identifiers
 from .docker_host import DockerHost
 from .exceptions import DockerMonitorApiClientError
 
@@ -139,19 +140,11 @@ async def async_remove_config_entry_device(
     """
     Allow removing a device whose container Docker no longer reports.
 
-    A container still present in the latest payload is refused, since the next
-    update would immediately re-create its device. Any other device — a
-    container that was stopped, renamed or removed — can be deleted. A
-    container that comes back is simply registered again.
+    A container still listed by Docker (including stopped ones) is refused.
+    A container that was removed can be deleted and discovered again later.
     """
     # ``data`` is typed non-optional by the coordinator generic, but is ``None``
     # until the first successful refresh — narrow defensively.
     payload: DockerMonitorPayload | None = entry.runtime_data.coordinator.data
-    container_names = {
-        identifier[1]
-        for identifier in device_entry.identifiers
-        if identifier[0] == DOMAIN
-    }
-    if payload is None or not container_names:
-        return True
-    return container_names.isdisjoint(payload["containers"])
+    name = container_name_from_identifiers(entry.entry_id, device_entry.identifiers)
+    return payload is None or name not in payload["container_states"]

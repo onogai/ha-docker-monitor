@@ -12,6 +12,7 @@ from tests.conftest import SAMPLE_PAYLOAD
 
 async def _can_remove(identifiers, payload):
     entry = MagicMock()
+    entry.entry_id = "eid"
     entry.runtime_data.coordinator.data = payload
     device = MagicMock()
     device.identifiers = identifiers
@@ -21,17 +22,17 @@ async def _can_remove(identifiers, payload):
 async def test_remove_rejected_for_reported_container():
     payload = copy.deepcopy(SAMPLE_PAYLOAD)
 
-    assert await _can_remove({(DOMAIN, "prometheus")}, payload) is False
+    assert await _can_remove({(DOMAIN, "eid:prometheus")}, payload) is False
 
 
 async def test_remove_allowed_for_absent_container():
     payload = copy.deepcopy(SAMPLE_PAYLOAD)
 
-    assert await _can_remove({(DOMAIN, "removed-container")}, payload) is True
+    assert await _can_remove({(DOMAIN, "eid:removed-container")}, payload) is True
 
 
 async def test_remove_allowed_without_payload():
-    assert await _can_remove({(DOMAIN, "prometheus")}, None) is True
+    assert await _can_remove({(DOMAIN, "eid:prometheus")}, None) is True
 
 
 async def test_remove_allowed_for_device_without_docker_monitor_identifier():
@@ -46,7 +47,7 @@ async def test_setup_entry_loads(hass, setup_integration):
 
 async def test_setup_entry_creates_sensor_entities(hass, setup_integration):
     sensors = hass.states.async_all("sensor")
-    assert len(sensors) == 10  # 2 containers x (cpu, memory, uptime, image, tag)
+    assert len(sensors) == 12  # 2 containers x (cpu, memory, uptime, image, tag, state)
 
 
 async def test_setup_entry_creates_binary_sensor_for_healthcheck(
@@ -239,3 +240,8 @@ async def test_migrate_refuses_future_version(
     await hass.async_block_till_done()
 
     assert entry.state == ConfigEntryState.MIGRATION_ERROR
+
+
+async def test_remove_rejected_for_stopped_container():
+    payload = {"containers": {}, "container_states": {"prometheus": "exited"}}
+    assert not await _can_remove({(DOMAIN, "eid:prometheus")}, payload)

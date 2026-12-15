@@ -32,10 +32,14 @@
                 "title": "Docker Monitor options",
                 "data": {
                     "scan_interval": "Scan interval (seconds)",
-                    "device_name_suffix": "Device name suffix"
+                    "device_name_suffix": "Device name suffix",
+                    "include_containers": "Include containers",
+                    "exclude_containers": "Exclude containers"
                 },
                 "data_description": {
-                    "device_name_suffix": "Appended to every container name as “container @ suffix”, to tell hosts apart. Leave empty for no suffix. Entity IDs created before a change keep their current ID."
+                    "device_name_suffix": "Appended to every container name as “container @ suffix”, to tell hosts apart. Leave empty for no suffix. Entity IDs created before a change keep their current ID.",
+                    "include_containers": "Comma-separated name patterns, for example switchboard-*,redis. Empty means all.",
+                    "exclude_containers": "Comma-separated name patterns to exclude. Exclusion takes precedence."
                 }
             }
         }
@@ -56,6 +60,9 @@
             },
             "image_tag": {
                 "name": "Image tag"
+            },
+            "state": {
+                "name": "State"
             }
         },
         "binary_sensor": {

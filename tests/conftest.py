@@ -39,6 +39,7 @@ SAMPLE_CONTAINER_NO_HEALTH: dict = {
 }
 
 SAMPLE_PAYLOAD: dict = {
+    "container_states": {"prometheus": "running", "nginx": "running"},
     "containers": {
         "prometheus": copy.deepcopy(SAMPLE_CONTAINER),
         "nginx": copy.deepcopy(SAMPLE_CONTAINER_NO_HEALTH),

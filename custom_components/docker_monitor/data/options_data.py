@@ -10,3 +10,5 @@ class DockerMonitorOptionsData(TypedDict, total=False):
 
     scan_interval: NotRequired[int]
     device_name_suffix: NotRequired[str]
+    include_containers: NotRequired[str]
+    exclude_containers: NotRequired[str]
