@@ -5,21 +5,30 @@
                 "title": "Set up Docker Monitor",
                 "description": "Enter the Docker socket path or the URL of a remote Docker Engine, e.g. `/var/run/docker.sock` or `tcp://192.168.1.10:2375`.",
                 "data": {
-                    "docker_host": "Docker host"
+                    "docker_host": "Docker host",
+                    "tls_ca": "TLS CA certificate (PEM)"
+                },
+                "data_description": {
+                    "tls_ca": "Optional local CA certificate for HTTPS. Paste the public certificate, never a private key. Empty uses system trust."
                 }
             },
             "reconfigure": {
                 "title": "Reconfigure Docker Monitor",
                 "description": "Update the Docker socket path or remote Docker Engine URL.",
                 "data": {
-                    "docker_host": "Docker host"
+                    "docker_host": "Docker host",
+                    "tls_ca": "TLS CA certificate (PEM)"
+                },
+                "data_description": {
+                    "tls_ca": "Optional local CA certificate for HTTPS. Paste the public certificate, never a private key. Empty uses system trust."
                 }
             }
         },
         "error": {
             "connection": "Unable to connect to Docker. Check the socket path or URL.",
             "invalid_host": "Enter a socket path or a `unix://`, `tcp://`, `http://` or `https://` URL.",
-            "unknown": "Unexpected error."
+            "unknown": "Unexpected error.",
+            "ca_requires_https": "A custom CA requires an HTTPS URL."
         },
         "abort": {
             "already_configured": "This Docker host is already configured.",
