@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ..discovery import track_removed_devices
 from .cpu_sensor import DockerMonitorCpuSensor
 from .image_sensor import DockerMonitorImageSensor
 from .image_tag_sensor import DockerMonitorImageTagSensor
@@ -22,7 +23,7 @@ PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
-    hass: HomeAssistant,  # noqa: ARG001
+    hass: HomeAssistant,
     entry: DockerMonitorConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
@@ -30,6 +31,7 @@ async def async_setup_entry(
     coordinator = entry.runtime_data.coordinator
     known_containers: set[str] = set()
     known_states: set[str] = set()
+    track_removed_devices(hass, entry, known_containers, known_states)
 
     def _add_new_entities() -> None:
         containers = coordinator.data["containers"]

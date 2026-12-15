@@ -29,7 +29,7 @@ def _entry(hass) -> MockConfigEntry:
 def _device(hass, entry: MockConfigEntry, container_name: str) -> dr.DeviceEntry:
     return dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
-        identifiers={(DOMAIN, container_name)},
+        identifiers={(DOMAIN, f"{entry.entry_id}:{container_name}")},
         name=container_name,
     )
 
@@ -140,3 +140,27 @@ async def test_ignores_device_without_container_identifier(
     remover.async_remove_missing({})
 
     assert _device_exists(hass, device)
+
+
+async def test_removed_device_is_rediscovered(
+    hass, setup_integration, mock_api_client, freezer,
+):
+    coord = setup_integration.runtime_data.coordinator
+    registry = dr.async_get(hass)
+    identifier = (DOMAIN, f"{setup_integration.entry_id}:prometheus")
+    assert registry.async_get_device(identifiers={identifier}) is not None
+    mock_api_client.async_list_container_states.return_value = {"nginx": "running"}
+    await coord.async_refresh()
+    freezer.tick(STALE_DEVICE_GRACE_PERIOD)
+    await coord.async_refresh()
+    await hass.async_block_till_done()
+    assert registry.async_get_device(identifiers={identifier}) is None
+    mock_api_client.async_list_container_states.return_value = {
+        "prometheus": "running",
+        "nginx": "running",
+    }
+    await coord.async_refresh()
+    await hass.async_block_till_done()
+    assert registry.async_get_device(identifiers={identifier}) is not None
+    assert hass.states.get("sensor.prometheus_cpu").state == "0.2"
+    assert hass.states.get("binary_sensor.prometheus_health").state == "off"
