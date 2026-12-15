@@ -57,12 +57,12 @@ class DockerMonitorApiClient:
         fails fast at connect time (which is what the config flow relies on
         to validate the address).
         """
+        if self._tls_ca and not self._docker_host_url.startswith("https://"):
+            msg = "A custom CA requires an HTTPS Docker host"
+            raise DockerMonitorApiClientCommunicationError(msg)
         try:
             context = None
             if self._tls_ca:
-                if not self._docker_host_url.startswith("https://"):
-                    msg = "A custom CA requires an HTTPS Docker host"
-                    raise ValueError(msg)
                 context = await asyncio.to_thread(
                     ssl.create_default_context,
                     cadata=self._tls_ca,
