@@ -140,8 +140,8 @@ function share(value, total) {
 
 function formatMemory(megabytes) {
   if (megabytes === null) return "—";
-  if (megabytes >= 1024) return `${(megabytes / 1024).toFixed(2)} GB`;
-  return `${megabytes >= 100 ? Math.round(megabytes) : megabytes.toFixed(1)} MB`;
+  if (megabytes >= 1024) return `${(megabytes / 1024).toFixed(2)} GiB`;
+  return `${megabytes >= 100 ? Math.round(megabytes) : megabytes.toFixed(1)} MiB`;
 }
 
 function formatPercent(percent) {

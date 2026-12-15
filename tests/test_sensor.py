@@ -4,6 +4,8 @@ import copy
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
+from homeassistant.const import UnitOfInformation
+
 from custom_components.docker_monitor.sensor.cpu_sensor import (
     DockerMonitorCpuSensor,
 )
@@ -70,6 +72,7 @@ def test_cpu_extra_attributes_none_without_online_cpus():
 def test_memory_native_value():
     sensor = DockerMonitorMemorySensor(_coord(), "prometheus")
     assert sensor.native_value == 63.7
+    assert sensor.native_unit_of_measurement == UnitOfInformation.MEBIBYTES
 
 
 def test_memory_unique_id():

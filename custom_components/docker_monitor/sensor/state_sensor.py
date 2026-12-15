@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from homeassistant.components.sensor import SensorEntity
 
 from ..entity import DockerMonitorEntity
+
+if TYPE_CHECKING:
+    from ..data import DockerMonitorPayload
 
 
 class DockerMonitorStateSensor(DockerMonitorEntity, SensorEntity):
@@ -21,7 +26,7 @@ class DockerMonitorStateSensor(DockerMonitorEntity, SensorEntity):
     @property
     def available(self) -> bool:
         """Return whether Docker reported this container."""
-        data = self.coordinator.data
+        data: DockerMonitorPayload | None = self.coordinator.data
         return (
             self.coordinator.last_update_success
             and data is not None
@@ -31,7 +36,7 @@ class DockerMonitorStateSensor(DockerMonitorEntity, SensorEntity):
     @property
     def native_value(self) -> str | None:
         """Return the last listed state."""
-        data = self.coordinator.data
+        data: DockerMonitorPayload | None = self.coordinator.data
         if data is None:
             return None
         return data["container_states"].get(self._container_name) or None

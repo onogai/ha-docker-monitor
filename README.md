@@ -117,7 +117,7 @@ Each running container becomes a device named after the container. The device pa
 | Entity    | Type          | Shows                                                                                                   |
 |-----------|---------------|---------------------------------------------------------------------------------------------------------|
 | CPU       | Sensor        | CPU use in %, where 100 % is one fully used CPU. The `online_cpus` attribute holds how many CPUs the container can use |
-| Memory    | Sensor        | Memory in use in MB, without the page cache. The `memory_limit_mb` attribute holds the container's limit |
+| Memory    | Sensor        | Memory in use in MiB, excluding inactive file cache. The `memory_limit_mb` attribute holds the container's limit in MiB (legacy attribute name) |
 | Uptime    | Sensor        | When the container last started, shown as how long it has been running                                 |
 | Health    | Binary sensor | Problem or OK, from the container's health check. Only for containers that have one. Diagnostic         |
 | Image     | Sensor        | The image without its tag, for example `ghcr.io/owner/app`. Diagnostic                                  |
@@ -125,7 +125,7 @@ Each running container becomes a device named after the container. The device pa
 
 Health shows a problem for any status other than healthy, including while Docker is still running the first checks after a start.
 
-When a container stops, its entities become unavailable and its device stays. A container you delete from Docker loses its device five minutes later.
+The State sensor reports the Docker state, including stopped containers. Resource sensors become unavailable when the container stops; its device stays. A container you delete from Docker loses its device five minutes later.
 
 ## Dashboard card
 

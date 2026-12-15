@@ -13,10 +13,10 @@ from ..entity import DockerMonitorEntity
 
 
 class DockerMonitorMemorySensor(DockerMonitorEntity, SensorEntity):
-    """Memory usage in megabytes for a container."""
+    """Memory usage in mebibytes for a container."""
 
     _attr_device_class = SensorDeviceClass.DATA_SIZE
-    _attr_native_unit_of_measurement = UnitOfInformation.MEGABYTES
+    _attr_native_unit_of_measurement = UnitOfInformation.MEBIBYTES
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_suggested_display_precision = 1
     _attr_translation_key = "memory"
@@ -37,7 +37,7 @@ class DockerMonitorMemorySensor(DockerMonitorEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, float] | None:
-        """Expose the container's memory limit (MB) alongside usage."""
+        """Expose the container's memory limit (MiB) alongside usage."""
         container = self._container
         if container is None:
             return None
