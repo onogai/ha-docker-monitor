@@ -194,3 +194,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup and workflow, a
 
 [MIT](LICENSE)
 <!-- ha-marketplace:exclude-end -->
+
+### Container selection
+
+Use the Include containers and Exclude containers options with comma-separated, case-sensitive name globs. Empty include means all; exclude wins. Excluded containers are not polled for stats. Existing excluded devices remain in the registry (unavailable) rather than silently deleting their configuration or history. They can be removed manually. CPU averages across successive polls of the same running generation; the initial sample after a restart uses Docker's short sampling window.

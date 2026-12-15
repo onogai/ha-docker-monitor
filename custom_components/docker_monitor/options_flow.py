@@ -11,6 +11,8 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_DEVICE_NAME_SUFFIX,
+    CONF_EXCLUDE_CONTAINERS,
+    CONF_INCLUDE_CONTAINERS,
     DEFAULT_SCAN_INTERVAL_SECONDS,
     MIN_SCAN_INTERVAL_SECONDS,
 )
@@ -54,6 +56,24 @@ class DockerMonitorOptionsFlow(OptionsFlow):
                             mode=selector.NumberSelectorMode.BOX,
                         ),
                     ),
+                    vol.Optional(
+                        CONF_INCLUDE_CONTAINERS,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_INCLUDE_CONTAINERS,
+                                "",
+                            ),
+                        },
+                    ): selector.TextSelector(),
+                    vol.Optional(
+                        CONF_EXCLUDE_CONTAINERS,
+                        description={
+                            "suggested_value": self.config_entry.options.get(
+                                CONF_EXCLUDE_CONTAINERS,
+                                "",
+                            ),
+                        },
+                    ): selector.TextSelector(),
                     # A suggested value instead of a default, so clearing the
                     # field removes the suffix rather than restoring it.
                     vol.Optional(

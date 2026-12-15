@@ -189,3 +189,23 @@ async def test_container_availability_is_logged_once_per_change(hass, caplog):
     ]
     assert len(unavailable) == 1
     assert messages.count("Container nginx is available again") == 1
+
+
+async def test_filter_limits_actual_stats_requests(hass):
+    client = _client_failing_for(
+        {"prometheus": "running", "nginx": "running"},
+        failing=set(),
+    )
+    coordinator = _coordinator_with_client(hass, client)
+    hass.config_entries.async_update_entry(
+        coordinator.config_entry,
+        options={"include_containers": "prom*"},
+    )
+
+    payload = await coordinator._async_update_data()
+
+    assert payload["container_states"] == {"prometheus": "running"}
+    client.async_get_container_data.assert_awaited_once_with(
+        "prometheus",
+        include_stats=False,
+    )

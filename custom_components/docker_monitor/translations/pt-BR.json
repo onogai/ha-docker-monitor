@@ -32,10 +32,14 @@
                 "title": "Opções do Docker Monitor",
                 "data": {
                     "scan_interval": "Intervalo de atualização (segundos)",
-                    "device_name_suffix": "Sufixo do nome dos dispositivos"
+                    "device_name_suffix": "Sufixo do nome dos dispositivos",
+                    "include_containers": "Incluir contêineres",
+                    "exclude_containers": "Excluir contêineres"
                 },
                 "data_description": {
-                    "device_name_suffix": "Adicionado ao nome de cada contêiner no formato “contêiner @ sufixo”, para distinguir hosts. Deixe vazio para não usar sufixo. Entidades criadas antes de uma mudança mantêm o ID atual."
+                    "device_name_suffix": "Adicionado ao nome de cada contêiner no formato “contêiner @ sufixo”, para distinguir hosts. Deixe vazio para não usar sufixo. Entidades criadas antes de uma mudança mantêm o ID atual.",
+                    "include_containers": "Padrões de nomes separados por vírgula. Vazio significa todos.",
+                    "exclude_containers": "Padrões de nomes separados por vírgula. A exclusão tem prioridade."
                 }
             }
         }

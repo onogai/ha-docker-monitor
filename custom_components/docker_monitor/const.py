@@ -18,6 +18,8 @@ SUPPORTED_DOCKER_HOST_SCHEMES = frozenset({"unix", "tcp", "http", "https"})
 REQUEST_TIMEOUT = timedelta(seconds=30)
 
 CONF_DEVICE_NAME_SUFFIX = "device_name_suffix"
+CONF_INCLUDE_CONTAINERS = "include_containers"
+CONF_EXCLUDE_CONTAINERS = "exclude_containers"
 
 DEFAULT_SCAN_INTERVAL_SECONDS = 15
 MIN_SCAN_INTERVAL_SECONDS = 10
